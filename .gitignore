@@ -1,6 +1,7 @@
 /target/
 /dist/
 /history/
+/snapshots/
 config.properties
 chart-*.png
 *-out.txt

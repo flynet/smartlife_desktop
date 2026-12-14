@@ -27,6 +27,8 @@ public final class Config {
     public String baseUrl = DATA_CENTERS[0][1];
     /** UID of the linked app account, e.g. eu1234567890abcdXYZ. Optional. */
     public String accountUid = "";
+    /** ffmpeg used to decode the camera stream. Optional: the app also looks in PATH. */
+    public String ffmpeg = "";
 
     /** Where the settings are read from: the data directory, then the project folder. */
     private static Path existing() {
@@ -54,6 +56,7 @@ public final class Config {
         c.clientSecret = p.getProperty("clientSecret", "");
         c.baseUrl = p.getProperty("baseUrl", DATA_CENTERS[0][1]);
         c.accountUid = p.getProperty("accountUid", "");
+        c.ffmpeg = p.getProperty("ffmpeg", "");
         return c;
     }
 
@@ -63,6 +66,7 @@ public final class Config {
         p.setProperty("clientSecret", clientSecret);
         p.setProperty("baseUrl", baseUrl);
         p.setProperty("accountUid", accountUid);
+        p.setProperty("ffmpeg", ffmpeg);
         Path dir = Dirs.data();
         Files.createDirectories(dir);
         try (OutputStream out = Files.newOutputStream(dir.resolve("config.properties"))) {

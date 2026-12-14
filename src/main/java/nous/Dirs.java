@@ -27,6 +27,11 @@ public final class Dirs {
         return DATA.resolve("history");
     }
 
+    /** The folder the camera snapshots are written to. */
+    public static Path snapshots() {
+        return DATA.resolve("snapshots");
+    }
+
     private static Path resolve() {
         String override = System.getenv("NOUS_HOME");
         if (override != null && !override.isBlank()) {

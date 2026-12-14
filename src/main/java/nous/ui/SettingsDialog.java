@@ -15,6 +15,7 @@ public final class SettingsDialog extends JDialog {
     private final JTextField clientId = new JTextField(28);
     private final JPasswordField clientSecret = new JPasswordField(28);
     private final JTextField accountUid = new JTextField(28);
+    private final JTextField ffmpeg = new JTextField(28);
 
     public SettingsDialog(Window owner, Config config) {
         super(owner, "Настройки подключения", ModalityType.APPLICATION_MODAL);
@@ -32,6 +33,7 @@ public final class SettingsDialog extends JDialog {
         clientId.setText(config.clientId);
         clientSecret.setText(config.clientSecret);
         accountUid.setText(config.accountUid);
+        ffmpeg.setText(config.ffmpeg);
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
@@ -45,6 +47,7 @@ public final class SettingsDialog extends JDialog {
         addRow(form, c, 1, "Access ID", clientId);
         addRow(form, c, 2, "Access Secret", clientSecret);
         addRow(form, c, 3, "UID аккаунта", accountUid);
+        addRow(form, c, 4, "ffmpeg", ffmpeg);
 
         JCheckBox show = new JCheckBox("Показать секрет");
         show.addActionListener(e -> {
@@ -54,14 +57,15 @@ public final class SettingsDialog extends JDialog {
                 clientSecret.setEchoChar('\u2022');
             }
         });
-        c.gridy = 4;
+        c.gridy = 5;
         c.gridx = 1;
         c.weightx = 0;
         form.add(show, c);
 
         JLabel hint = new JLabel("<html><span style='color:#666'>Access ID / Secret: консоль Tuya &rarr; Cloud &rarr; ваш проект &rarr; Overview.<br>"
-                + "UID аккаунта — необязательно, нужен если список устройств проекта пуст.</span></html>");
-        c.gridy = 5;
+                + "UID аккаунта — необязательно, нужен если список устройств проекта пуст.<br>"
+                + "ffmpeg — путь к ffmpeg.exe, если он не в PATH; нужен для окна видео.</span></html>");
+        c.gridy = 6;
         c.gridx = 0;
         c.gridwidth = 2;
         c.weightx = 1;
@@ -107,6 +111,7 @@ public final class SettingsDialog extends JDialog {
         config.clientSecret = secret;
         config.baseUrl = Config.DATA_CENTERS[dataCenter.getSelectedIndex()][1];
         config.accountUid = accountUid.getText().trim();
+        config.ffmpeg = ffmpeg.getText().trim();
         try {
             config.save();
             saved = true;

@@ -28,6 +28,7 @@ public final class DeviceControlPanel extends JPanel {
     private final TuyaClient client;
     private final Consumer<String> log;
     private final JsonNode device;
+    private final String ffmpeg;
 
     private final JLabel title = new JLabel(" ");
     private final JLabel subtitle = new JLabel(" ");
@@ -36,14 +37,16 @@ public final class DeviceControlPanel extends JPanel {
     private final JTabbedPane tabs = new JTabbedPane();
     private final EnergyStore store;
     private HistoryPanel historyPanel;
+    private VideoPanel videoPanel;
 
     /** code -> updater that applies a status value without sending a command */
     private final Map<String, Consumer<JsonNode>> updaters = new LinkedHashMap<>();
     private boolean applyingStatus;
 
-    public DeviceControlPanel(TuyaClient client, JsonNode device, Consumer<String> log) {
+    public DeviceControlPanel(TuyaClient client, JsonNode device, String ffmpeg, Consumer<String> log) {
         this.client = client;
         this.device = device;
+        this.ffmpeg = ffmpeg;
         this.log = log;
         this.store = new EnergyStore(device.path("id").asText());
 
@@ -118,6 +121,7 @@ public final class DeviceControlPanel extends JPanel {
                 }
                 buildRows(functions, statusSpec, status);
                 buildHistory(statusSpec);
+                buildVideo(functions, statusSpec);
                 store.record(status, System.currentTimeMillis());
                 hint.setText("Команды отправляются в Tuya Cloud и применяются на устройстве.");
             }
@@ -285,6 +289,42 @@ public final class DeviceControlPanel extends JPanel {
         }
         historyPanel = new HistoryPanel(client, deviceId(), store, values, log);
         tabs.addTab("История", historyPanel);
+    }
+
+    /**
+     * Adds the video tab for cameras. The camera data points (flip, OSD, motion
+     * sensitivity, PTZ) are what a camera declares, so the tab appears without naming a
+     * particular device; the PTZ pad is added when the device has {@code ptz_control}.
+     *
+     * <p>The W5 camera declares its control points in {@code status}, not
+     * {@code functions}, so both lists are collected.
+     */
+    private void buildVideo(JsonNode functions, JsonNode statusSpec) {
+        if (videoPanel != null) {
+            return;
+        }
+        Set<String> codes = new HashSet<>();
+        for (JsonNode fn : functions) {
+            codes.add(fn.path("code").asText(""));
+        }
+        for (JsonNode st : statusSpec) {
+            codes.add(st.path("code").asText(""));
+        }
+        boolean camera = codes.contains("ptz_control") || codes.contains("basic_flip")
+                || codes.contains("basic_osd") || codes.contains("motion_sensitivity");
+        if (!camera) {
+            return;
+        }
+        videoPanel = new VideoPanel(client, deviceId(), deviceName(), ffmpeg,
+                codes.contains("ptz_control"), log);
+        tabs.addTab("Видео", videoPanel);
+    }
+
+    /** Called when this panel is taken out of the window: the stream must stop decoding. */
+    public void shutdown() {
+        if (videoPanel != null) {
+            videoPanel.shutdown();
+        }
     }
 
     private JsonNode parseValues(JsonNode values) {

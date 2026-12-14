@@ -1,0 +1,25 @@
+ffmpeg, включённый в эту сборку
+================================
+
+Приложение читает живые кадры камеры ffmpeg-ом: Java не умеет H.264/MPEG-TS, и
+app-image рассчитана на машину, где своего ffmpeg нет.
+
+ffmpeg — программа под лицензией GNU GPL, и его исполняемые файлы распространяются
+вместе с приложением. Условия GPL:
+
+  - текст лицензии лежит рядом: `ffmpeg-license.txt`;
+  - исходный код ffmpeg доступен на https://ffmpeg.org/download.html, из него
+    собраны `ffmpeg.exe` и dll-файлы рядом с `Nous.exe`;
+  - по запросу тот же исходный код предоставляется (сборка делает `build.cmd`,
+    который берёт ffmpeg из `%FFMPEG_DIR%`);
+  - исходный код Nous Desktop, без ffmpeg, опубликован по адресу
+    https://github.com/flynet/smartlife_desktop.
+
+Состав рядом с `Nous.exe`: `ffmpeg.exe`, `avcodec`, `avformat`, `avutil`,
+`avfilter`, `avdevice`, `swresample`, `swscale` (dll).
+
+Если приложение распространяется без ffmpeg, оно работает (лампа, розетка,
+статистика, график), а видео не читается: в статусе вкладки «Видео» пишется
+«ffmpeg не найден». Приложение ищет ffmpeg по порядку: ключ `ffmpeg=` в
+`config.properties`, переменная `NOUS_FFMPEG`, ffmpeg рядом с программой, ffmpeg
+в `PATH`, обычные места установки.

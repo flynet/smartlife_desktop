@@ -199,7 +199,10 @@ public final class MainFrame extends JFrame {
         if (item == null) {
             return;
         }
-        current = new DeviceControlPanel(client, item.json(), status::setText);
+        if (current != null) {
+            current.shutdown();
+        }
+        current = new DeviceControlPanel(client, item.json(), config.ffmpeg, status::setText);
         right.removeAll();
         right.add(current, BorderLayout.CENTER);
         right.revalidate();

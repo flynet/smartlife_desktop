@@ -186,6 +186,34 @@ public final class TuyaClient {
                 root.toString(), true, true);
     }
 
+    /**
+     * Live video address of a camera, from the IoT Video Live Stream service
+     * (POST /v1.0/devices/{id}/stream/actions/allocate, {"type":"hls"}). The address is
+     * signed, valid for a few minutes, and points at an m3u8 playlist whose segments are
+     * encrypted MPEG-TS with an AES-128 key that Tuya serves from the same host.
+     */
+    public String streamUrl(String deviceId) throws TuyaException {
+        return streamUrl(deviceId, "hls");
+    }
+
+    /**
+     * Live video address of a camera. The official body of
+     * {@code POST /v1.0/devices/{device_id}/stream/actions/allocate} takes one parameter,
+     * {@code type}, whose only valid values are {@code hls} and {@code rtsp}
+     * (<a href="https://developer.tuya.com/en/docs/cloud/2ccd66883c?id=Kam7q5a9ug8b1">
+     * Get Live Streaming Address</a>). The API has no quality parameter, so the picture is
+     * whatever the camera sends; quality can only be chosen when the frames are decoded.
+     */
+    public String streamUrl(String deviceId, String type) throws TuyaException {
+        JsonNode answer = post("/v1.0/devices/" + deviceId + "/stream/actions/allocate",
+                "{\"type\":\"" + type + "\"}");
+        String url = answer.path("url").asText(answer.path("result").path("url").asText(""));
+        if (url.isEmpty()) {
+            throw new TuyaException("stream/actions/allocate не вернул url: " + answer);
+        }
+        return url;
+    }
+
     // ------------------------------------------------------------- plumbing
 
     /**

@@ -3,3 +3,6 @@ clientId=
 clientSecret=
 baseUrl=https://openapi.tuyaeu.com
 accountUid=
+# Optional: full path to ffmpeg.exe, used only for the camera video tab.
+# The app also looks in NOUS_FFMPEG, PATH, the usual install folders.
+ffmpeg=
