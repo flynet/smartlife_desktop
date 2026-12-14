@@ -1,0 +1,9 @@
+/target/
+/dist/
+/history/
+config.properties
+chart-*.png
+*-out.txt
+*.iml
+.idea/
+.vscode/
