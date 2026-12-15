@@ -1,0 +1,295 @@
+/* aqua-glass: light theme, cool grey + aqua accent. Tokens as in themes.md. */
+
+.app {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 14;
+    -fx-text-fill: #1C2226;
+    -fx-text-base-color: #1C2226;
+    -fx-accent: #0BB4C9;
+    -fx-focus-color: #0BB4C9;
+    -fx-faint-focus-color: #0BB4C922;
+    -fx-background-color: #F4F6F8;
+}
+
+.sidebar {
+    -fx-background-color: #E9EEF3;
+    -fx-padding: 16;
+    -fx-spacing: 12;
+}
+
+.card {
+    -fx-background-color: rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.35);
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 12;
+    -fx-padding: 16;
+    -fx-spacing: 12;
+    -fx-effect: dropshadow(gaussian, rgba(16, 32, 48, 0.12), 24, 0, 0, 8);
+}
+
+.title {
+    -fx-font-size: 22;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1C2226;
+}
+
+.section {
+    -fx-font-size: 16;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1C2226;
+}
+
+.muted {
+    -fx-text-fill: #6B7480;
+    -fx-font-size: 12;
+}
+
+.button-primary {
+    -fx-background-color: #0BB4C9;
+    -fx-text-fill: #141A1E;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 8 14;
+    -fx-cursor: hand;
+}
+
+.button-primary:hover {
+    -fx-background-color: #0A9FB4;
+}
+
+.button-primary:pressed {
+    -fx-background-color: #088899;
+}
+
+.button-plain {
+    -fx-background-color: #FFFFFF, #C6CCD4;
+    -fx-text-fill: #1C2226;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8;
+    -fx-padding: 8 14;
+    -fx-cursor: hand;
+}
+
+.button-plain:hover {
+    -fx-background-color: #E8F6F8, #9FCBD2;
+}
+
+.button-plain:disabled {
+    -fx-text-fill: #98A2AE;
+    -fx-background-color: #F2F4F6, #D8DCE1;
+}
+
+.chip {
+    -fx-background-radius: 999;
+    -fx-padding: 4 10;
+    -fx-font-size: 12;
+}
+
+.chip-live {
+    -fx-background-color: #2E86FF26, #2E86FF55;
+    -fx-background-insets: 0, 1;
+    -fx-text-fill: #1261C0;
+}
+
+.chip-on {
+    -fx-background-color: #22B57A26, #22B57A55;
+    -fx-background-insets: 0, 1;
+    -fx-text-fill: #147A4F;
+}
+
+.chip-off {
+    -fx-background-color: #A6AEBA26, #A6AEBA55;
+    -fx-background-insets: 0, 1;
+    -fx-text-fill: #4C5460;
+}
+
+.chip-warn {
+    -fx-background-color: #F0A22E26, #F0A22E55;
+    -fx-background-insets: 0, 1;
+    -fx-text-fill: #8A5A12;
+}
+
+.list-view {
+    -fx-background-color: transparent, #FFFFFF, #E1E6EB;
+    -fx-background-insets: 0, 1, 2;
+    -fx-background-radius: 8;
+    -fx-padding: 4;
+}
+
+.list-view .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #1C2226;
+    -fx-padding: 8 10;
+    -fx-cell-size: 44;
+}
+
+.list-view .list-cell:filled:selected {
+    -fx-background-color: #0BB4C922;
+    -fx-text-fill: #0B5E68;
+    -fx-font-weight: bold;
+}
+
+.list-view .list-cell:filled:hover {
+    -fx-background-color: #E8F6F8;
+}
+
+.combo-box, .combo-box-popup .list-view {
+    -fx-background-color: #FFFFFF, #C6CCD4;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8;
+}
+
+.combo-box .list-cell {
+    -fx-text-fill: #1C2226;
+    -fx-padding: 6 10;
+}
+
+.slider .track {
+    -fx-background-color: #DDE3E8;
+    -fx-background-radius: 4;
+}
+
+.slider .filled-track {
+    -fx-background-color: #0BB4C9;
+    -fx-background-radius: 4;
+}
+
+.slider .thumb {
+    -fx-background-color: #FFFFFF, #0BB4C9;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 999;
+    -fx-pref-width: 18;
+    -fx-pref-height: 18;
+}
+
+.toggle-button .button {
+    -fx-background-color: #FFFFFF, #C6CCD4;
+    -fx-background-radius: 8;
+}
+
+.toggle-button .button:selected {
+    -fx-background-color: #0BB4C9, #0BB4C9;
+    -fx-text-fill: #141A1E;
+}
+
+.progress-bar .bar {
+    -fx-background-color: #0BB4C9;
+    -fx-background-radius: 4;
+}
+
+.progress-bar .track {
+    -fx-background-color: #E1E6EB;
+    -fx-background-radius: 4;
+}
+
+/* rows of controls and readings */
+.row { -fx-padding: 4 0; }
+.content, .content-scroll, .content-scroll > .viewport, .statusbar, .form, .form-buttons {
+    -fx-background-color: transparent;
+}
+.device-name { -fx-font-weight: bold; -fx-text-fill: #1C2226; }
+.dot-on { -fx-text-fill: #22B57A; }
+.dot-off { -fx-text-fill: #A6AEBA; }
+.placeholder { -fx-text-fill: #98A2AE; -fx-font-size: 15; -fx-padding: 24; }
+.form .label, .check-box { -fx-text-fill: #1C2226; }
+.text-field {
+    -fx-background-color: #FFFFFF, #C6CCD4;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8;
+    -fx-text-fill: #1C2226;
+    -fx-padding: 8 10;
+}
+.toggle-button {
+    -fx-background-color: #FFFFFF, #C6CCD4;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8;
+    -fx-text-fill: #1C2226;
+    -fx-padding: 8 14;
+    -fx-min-width: 140;
+    -fx-cursor: hand;
+}
+.toggle-button:hover { -fx-background-color: #E8F6F8, #9FCBD2; }
+.toggle-button:selected {
+    -fx-background-color: #22B57A, #22B57A;
+    -fx-text-fill: #141A1E;
+    -fx-font-weight: bold;
+}
+.color-picker {
+    -fx-background-color: #FFFFFF, #C6CCD4;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8;
+    -fx-padding: 6 10;
+}
+.color-picker .label { -fx-text-fill: #1C2226; }
+.color-picker .arrow { -fx-background-color: #6B7480; }
+.scroll-bar { -fx-background-color: transparent; }
+.scroll-bar .thumb { -fx-background-color: #C6CCD4; -fx-background-radius: 999; }
+.scroll-bar .track { -fx-background-color: transparent; }
+
+/* PTZ pad: movement is the accent blue, stop is the danger red */
+.ptz, .ptz-stop {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 15;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10;
+    -fx-padding: 10 12;
+    -fx-cursor: hand;
+}
+
+.ptz { -fx-background-color: #1E88E5; }
+.ptz:hover { -fx-background-color: #1878C9; }
+.ptz:pressed { -fx-background-color: #1366AC; }
+
+.ptz-stop { -fx-background-color: #D9534F; }
+.ptz-stop:hover { -fx-background-color: #C24442; }
+.ptz-stop:pressed { -fx-background-color: #AB393A; }
+
+/* the labels and value labels of control rows: the text base colour set on .app is not
+   inherited by these labels, so the colours are set directly (label secondary, value primary) */
+.row > .label {
+    -fx-text-fill: #525C66;
+}
+
+.reading {
+    -fx-text-fill: #1C2226;
+    -fx-font-weight: bold;
+}
+
+/* the energy chart: the card is the background, so the chart itself paints nothing, and
+   the axis and grid lines sit inside the card */
+.chart-plot-background {
+    -fx-background-color: transparent;
+}
+
+.axis {
+    -fx-stroke: #B9C1C8;
+    -fx-fill: transparent;
+}
+
+.axis .axis-label, .axis .tick-label {
+    -fx-fill: #525C66;
+    -fx-font-size: 11;
+}
+
+.axis .axis-tick-mark, .axis .axis-minor-tick-mark {
+    -fx-stroke: #B9C1C8;
+}
+
+.chart-grid-line {
+    -fx-stroke: #C6CCD4;
+    -fx-stroke-dash-array: 4 4;
+}
+
+/* the energy series: the line and the translucent area under it, in the accent colour.
+   The chart tags its own series node with default-color0, so the selectors carry it. */
+.energy-chart .default-color0.chart-series-area-line {
+    -fx-stroke: #1E88E5;
+    -fx-stroke-width: 2px;
+}
+
+.energy-chart .default-color0.chart-series-area-fill {
+    -fx-fill: rgba(30, 136, 229, 0.32);
+}
+
+.energy-chart .default-color0.chart-area-symbol {
+    -fx-background-color: #1E88E5, #FFFFFF;
+}

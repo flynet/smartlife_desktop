@@ -9,6 +9,29 @@ rem ffmpeg is bundled next to Nous.exe: Java has no H.264/MPEG-TS decoder, and t
 rem app-image is meant to run on a machine that has no ffmpeg of its own
 set "FFMPEG_DIR=D:\ffmpeg\bin"
 
+rem JavaFX 27 is Java 25 bytecode (class file 69), so Maven and the jlink/jpackage
+rem tools must be JDK 25. Override the location with NOUS_JDK.
+if not defined NOUS_JDK set "NOUS_JDK=C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot"
+if not exist "%NOUS_JDK%\bin\jpackage.exe" (
+  echo JDK 25 with jpackage.exe not found: %NOUS_JDK%
+  echo Set NOUS_JDK to a JDK 25 folder.
+  goto :error
+)
+set "JAVA_HOME=%NOUS_JDK%"
+set "PATH=%JAVA_HOME%\bin;%PATH%"
+
+rem JavaFX is not in the fat jar, so jdeps and jlink read it from the local Maven
+rem repository. The jars with the -win classifier carry the native libraries.
+set "FX_VER=27.0.1"
+set "FX=%USERPROFILE%\.m2\repository\org\openjfx"
+set "FXMP=%FX%\javafx-base\%FX_VER%\javafx-base-%FX_VER%-win.jar;%FX%\javafx-graphics\%FX_VER%\javafx-graphics-%FX_VER%-win.jar;%FX%\javafx-controls\%FX_VER%\javafx-controls-%FX_VER%-win.jar;%FX%\javafx-media\%FX_VER%\javafx-media-%FX_VER%-win.jar;%FX%\javafx-web\%FX_VER%\javafx-web-%FX_VER%-win.jar;%FX%\jdk-jsobject\%FX_VER%\jdk-jsobject-%FX_VER%-win.jar"
+
+if not exist "%FX%\javafx-web\%FX_VER%\javafx-web-%FX_VER%-win.jar" (
+  echo JavaFX %FX_VER% jars not found in %FX%
+  echo Run "mvn -q -DskipTests package" once to download them.
+  goto :error
+)
+
 if not exist "%ICON%" (
   echo Icon not found: %ICON%
   goto :error
@@ -26,11 +49,11 @@ call mvn -q -DskipTests clean package || goto :error
 
 echo [2/4] staging the jar and the modules jdeps detects
 if exist "dist\input" rmdir /s /q "dist\input"
-mkdir "dist\input"
+mkdir "dist\input" >nul || goto :error
 copy /b "target\nous-desktop.jar" "dist\input\" >nul || goto :error
 
 set "MODULES="
-for /f "usebackq delims=" %%m in (`jdeps --multi-release 21 --print-module-deps "target\nous-desktop.jar"`) do set "MODULES=%%m"
+for /f "usebackq delims=" %%m in (`jdeps --multi-release 25 --module-path "%FXMP%" --print-module-deps "target\nous-desktop.jar"`) do set "MODULES=%%m"
 if not defined MODULES goto :error
 rem jdeps does not report the TLS provider java.net.http needs for EC key exchange
 set "MODULES=%MODULES%,jdk.crypto.ec"
@@ -41,10 +64,16 @@ rem jpackage refuses a destination that exists, so the old image is removed firs
 rem covers a handle that is released a moment after the app closes
 if exist "dist\%APP%" rmdir /s /q "dist\%APP%"
 if exist "dist\%APP%" rmdir /s /q "dist\%APP%"
+rem --module-path is what jlink uses to find the JavaFX modules; --add-modules puts
+rem them into the runtime image; the java-options resolve them in the boot layer and
+rem grant the native access JavaFX's WebKit needs on JDK 25 and later.
 jpackage --type app-image --input "dist\input" --main-jar nous-desktop.jar --main-class nous.App ^
   --name "%APP%" --dest "dist" --icon "%ICON%" --vendor "Nous" ^
+  --module-path "%FXMP%" ^
   --add-modules "%MODULES%" ^
   --java-options "-Dfile.encoding=UTF-8" ^
+  --java-options "--enable-native-access=javafx.graphics,javafx.web,javafx.media" ^
+  --java-options "--add-modules=javafx.controls,javafx.web" ^
   --jlink-options "--strip-debug --no-man-pages --no-header-files" || goto :error
 
 echo [4/4] ffmpeg next to %APP%.exe, with its license
@@ -63,10 +92,10 @@ copy /b "src\resources\ffmpeg-notice.txt" "dist\%APP%\ffmpeg-notice.txt" >nul ||
 echo.
 echo Ready: dist\%APP%\%APP%.exe
 echo Double-click it, or check the build from here:
-echo   dist\%APP%\runtime\bin\java.exe -jar dist\%APP%\app\nous-desktop.jar check
+echo   dist\%APP%\runtime\bin\java.exe --add-modules=javafx.controls,javafx.web -jar dist\%APP%\app\nous-desktop.jar check
 goto :eof
 
 :error
 echo.
-echo Build failed. Is JDK 21 on PATH (jpackage.exe), and is the app closed?
+echo Build failed. Is JDK 25 installed (set NOUS_JDK), and is the app closed?
 pause

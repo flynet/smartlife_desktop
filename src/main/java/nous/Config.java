@@ -29,6 +29,8 @@ public final class Config {
     public String accountUid = "";
     /** ffmpeg used to decode the camera stream. Optional: the app also looks in PATH. */
     public String ffmpeg = "";
+    /** UI theme: {@code aqua} (light) or {@code graphite} (dark). */
+    public String theme = "aqua";
 
     /** Where the settings are read from: the data directory, then the project folder. */
     private static Path existing() {
@@ -57,6 +59,7 @@ public final class Config {
         c.baseUrl = p.getProperty("baseUrl", DATA_CENTERS[0][1]);
         c.accountUid = p.getProperty("accountUid", "");
         c.ffmpeg = p.getProperty("ffmpeg", "");
+        c.theme = p.getProperty("theme", "aqua");
         return c;
     }
 
@@ -67,6 +70,7 @@ public final class Config {
         p.setProperty("baseUrl", baseUrl);
         p.setProperty("accountUid", accountUid);
         p.setProperty("ffmpeg", ffmpeg);
+        p.setProperty("theme", theme);
         Path dir = Dirs.data();
         Files.createDirectories(dir);
         try (OutputStream out = Files.newOutputStream(dir.resolve("config.properties"))) {

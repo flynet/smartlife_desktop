@@ -1,9 +1,11 @@
 # Nous Desktop
 
-Десктоп-клиент (Java 21 + Swing) для управления устройствами Nous / Tuya Cloud
+Десктоп-клиент (Java 25 + **JavaFX 27**) для управления устройствами Nous / Tuya Cloud
 из домашней сети, без мобильного приложения.
 
 Работает поверх **Tuya Cloud API** (Data Center: Central Europe, `openapi.tuyaeu.com`).
+Интерфейс — две темы: светлая **«aqua glass»** (по умолчанию) и тёмная **«graphite»**;
+выбор темы сохраняется в `config.properties`.
 
 ## Что умеет
 
@@ -17,10 +19,12 @@
   устройство отдаёт в статусе, но чем нельзя управлять, с единицами и точностью из спецификации.
 - Отправляет команды в облако и раз в 7 секунд подтягивает свежий статус.
 - Понимает ошибки токена (1010/1011): сам перелогинивается и повторяет запрос.
-- **Для камер** добавляет вкладку «Видео»: живой стрим Tuya (RTSP, с HLS как опцией) читается
-  ffmpeg-ом, кадр рисуется в окне, кнопки «Старт стрима» и «Стоп стрима» запускают и
-  останавливают чтение, PTZ-панель (↑ ↓ ← → и ■) отправляет `ptz_control` и `ptz_stop`;
-  снимок кадра сохраняется в `snapshots/`.
+- **Для розеток** добавляет карточку **«Энергия за 14 дней»**: график по официальной
+  статистике Tuya (Device Data Statistics) и счётчик «всего с установки».
+- **Для камер** добавляет карточку живого видео: RTSP-поток читается ffmpeg-ом, кадр
+  рисуется в окне, кнопки «Старт стрима» и «Стоп стрима» запускают и останавливают чтение,
+  PTZ-панель (↑ ↓ ← → и ■) отправляет `ptz_control` и `ptz_stop`; снимок кадра сохраняется
+  в `snapshots/`.
 
 Поэтому розетка, датчик или вторая лампа появятся в списке без изменения кода —
 сколько бы параметров устройство ни объявило.
@@ -31,18 +35,28 @@
 run.cmd
 ```
 
-Первый запуск откроет окно «Настройки подключения». Заполните:
+`run.cmd` берёт JDK 25 (по умолчанию `C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot`,
+переопределяется переменной `NOUS_JDK`) и JavaFX-модули из локального Maven-репозитория,
+поэтому перед первым запуском нужен один `mvn package` (он скачает JavaFX 27.0.1).
+То же самое из Maven:
+
+```cmd
+mvn javafx:run
+```
+
+Первый запуск откроет окно «Nous Desktop settings». Заполните:
 
 | Поле | Откуда взять |
 |---|---|
 | **Data Center** | уже выбран Central Europe — не меняйте |
 | **Access ID** | Tuya Console → Cloud → ваш проект → Overview |
-| **Access Secret** | там же, кнопка «показать» |
+| **Access Secret** | там же, кнопка «показать»; в диалоге поле скрыто точками, откройте «Показать секрет» |
 | **UID аккаунта** | необязательно: UID аккаунта Smart Life, привязанного к проекту (Tuya Console → Cloud → Users); без него список берётся из устройств проекта |
-| **ffmpeg** | необязательно: путь к `ffmpeg.exe` (нужен только для окна видео; приложение само ищет ffmpeg в PATH) |
+| **ffmpeg** | необязательно: путь к `ffmpeg.exe` (нужен только для видео; приложение само ищет ffmpeg в PATH) |
+| **Тема** | aqua glass (светлая) или графит (тёмная); то же переключает кнопка в боковой панели |
 
-Ключи сохраняются в `config.properties` рядом с jar. Файл в `.gitignore` —
-секрет не должен попасть в репозиторий.
+Ключи сохраняются в `config.properties` рядом с jar (у packaged-приложения —
+в `%LOCALAPPDATA%\Nous`). Файл в `.gitignore` — секрет не должен попасть в репозиторий.
 
 ## Сборка EXE (на машине без Java)
 
@@ -52,23 +66,33 @@ build.cmd
 
 Четыре шага:
 
-1. `mvn clean package` → fat-jar `target\nous-desktop.jar` (maven-shade, главный класс `nous.App`);
-2. `jdeps --print-module-deps` по jar → модули, которые приложению действительно нужны:
-   `java.base,java.desktop,java.net.http,java.sql` плюс `jdk.crypto.ec` (TLS с EC-ключами);
-3. `jpackage --type app-image` → каталог `dist\Nous\`:
+1. `mvn clean package` → `target\nous-desktop.jar` (maven-shade, главный класс `nous.App`).
+   JavaFX в jar **не входит**: `artifactSet` исключает `org.openjfx:*`, классы JavaFX
+   попадают в runtime только через jlink, иначе одни и те же классы оказались бы в двух
+   модулях сразу;
+2. `jdeps --multi-release 25 --module-path <JavaFX> --print-module-deps` по jar → модули:
+   `java.base,java.desktop,java.net.http,java.sql,javafx.web` плюс `jdk.crypto.ec`
+   (TLS с EC-ключами). JavaFX 27.0.1 — это Java 25 bytecode, поэтому и Maven, и
+   jdeps/jlink/jpackage должны быть из JDK 25;
+3. `jpackage --type app-image --module-path <JavaFX> --add-modules …` → каталог `dist\Nous\`:
    - `Nous.exe` — запускающий файл **с иконкой приложения**
      (`src\resources\ComfyUI-dpmpp_sde-5.0-10-2024-10-24 19-09-43-1702.ico`);
-   - `runtime\` — Java, собранная **jlink**-ом из 10 модулей (~76 MB), debug-информация,
-     man-страницы и header-файлы вырезаны;
-   - `app\nous-desktop.jar` и `.cfg` с опциями запуска (`-Dfile.encoding=UTF-8`).
+   - `runtime\` — Java, собранная **jlink**-ом: JDK-модули плюс `javafx.base`,
+     `javafx.graphics`, `javafx.controls`, `javafx.media`, `javafx.web`, `jdk.jsobject`
+     (~195 MB — WebKit тянет большую часть), debug-информация, man-страницы и header-файлы
+     вырезаны;
+   - `app\nous-desktop.jar` и `.cfg` с опциями запуска: `-Dfile.encoding=UTF-8`,
+     `--enable-native-access=javafx.graphics,javafx.web,javafx.media` (иначе JDK 25
+     предупреждает о блокировке native-доступа WebKit) и
+     `--add-modules=javafx.controls,javafx.web`.
 4. рядом с `Nous.exe` кладётся **ffmpeg** из `%FFMPEG_DIR%`: `ffmpeg.exe` и dll, которые
    он загружает (`avcodec`, `avformat`, `avutil`, `avfilter`, `avdevice`, `swresample`,
    `swscale` — ~220 MB), плюс `ffmpeg-license.txt` и `ffmpeg-notice.txt`. Windows
    ищет dll в папке исполняемого файла, поэтому ffmpeg работает из папки приложения,
    и приложение видит его по 3-му пункту поиска («ffmpeg рядом с программой»). Если
    ffmpeg в `%FFMPEG_DIR%` нет, сборка продолжается без него: приложение запускается
-   (лампа, розетка, статистика, график), видео не читается, и в статусе вкладки
-   «Видео» пишется «ffmpeg не найден».
+   (лампа, розетка, статистика, график), видео не читается, и в статусе карточки
+   пишется «ffmpeg не найден».
 
 ffmpeg — программа под GNU GPL, и его исполняемые файлы распространяются вместе с
 приложением, значит надо приложить текст лицензии и предложение исходного кода:
@@ -83,7 +107,8 @@ dist\Nous\runtime\bin\java.exe -jar dist\Nous\app\nous-desktop.jar check
 ```
 
 (сам `Nous.exe` — программа GUI-подсистемы, режимы `check`/`energy` через него stdout
-не печатают, поэтому проверка идёт через `runtime\bin\java.exe`.)
+не печатают, поэтому проверка идёт через `runtime\bin\java.exe`; CLI-режимы JavaFX
+не загружают, поэтому им не нужен `--add-modules`.)
 
 Файлы приложения: при запуске из папки проекта `config.properties` и `history\` остаются,
 где были; у packaged-приложения рабочий каталог — папка exe, писать туда нельзя, поэтому
@@ -107,19 +132,17 @@ check.cmd
 поддерживает каждое из них. Удобно, когда GUI не запускается или нужно понять,
 почему какой-то контрол не появился.
 
-Режимы для истории и диагностики (пишут в папке проекта, GUI не открывают):
+Режимы для истории и диагностики (пишут в терминал, GUI не открывают):
 
 ```cmd
 java -jar target\nous-desktop.jar check      # проверка ключей, токена и списка устройств, без окна
-java -jar target\nous-desktop.jar energy     # официальные окна Tuya + локальная база, и PNG того же графика
+java -jar target\nous-desktop.jar energy     # официальные окна Tuya + локальная база, числа в терминале
 java -jar target\nous-desktop.jar stats      # сырые ответы всех endpoints статистики: total, months, days, weeks, hours, quarters
 java -jar target\nous-desktop.jar compare    # месячный агрегат Tuya против суммы её же дней, по каждому месяцу
-java -jar target\nous-desktop.jar render     # график каждого периода в PNG, тот же код, что и в окне
 java -jar target\nous-desktop.jar history    # бакеты из локальной базы в терминале
 java -jar target\nous-desktop.jar probe      # какие endpoints проекта реально отвечают
 java -jar target\nous-desktop.jar video      # allocate + плейлист + сегмент + кадр PNG из ffmpeg
 java -jar target\nous-desktop.jar url        # свежий url стрима (для ffmpeg вручную); url rtsp — RTSP-адрес
-java -jar target\nous-desktop.jar panel      # вкладка «Видео» с PTZ-панелью, нарисованная в PNG
 java -jar target\nous-desktop.jar ptz 2      # ptz [направление] [hls]: RTSP-кадр до, ptz_control, кадр после, сравнение
 java -jar target\nous-desktop.jar frames 45   # серия кадров за N секунд (frames 45 rtsp) → монтаж snapshots/frames.png
 java -jar target\nous-desktop.jar spec <device-id>   # весь список DP устройства (тип, name, values)
@@ -128,19 +151,32 @@ java -jar target\nous-desktop.jar perms      # список прав проек�
 ```
 
 Устройство режимы выбирают сами: первое, которое сообщает `cur_power` (то же условие, по
-которому в окне появляется вкладка «История»). Можно указать любое устройство вторым
+которому в окне появляется карточка энергии). Можно указать любое устройство вторым
 аргументом: `java -jar target\nous-desktop.jar energy <device-id>`.
 
-## История (вкладка «История»)
+Окно тоже умеет проверять себя без клавиатуры и скриншот-скриптов. Именованные параметры:
+
+```cmd
+java --module-path <JavaFX> --add-modules javafx.controls,javafx.web ^
+  --enable-native-access=javafx.graphics,javafx.web,javafx.media ^
+  -jar target\nous-desktop.jar --select=bfab7e --stream=yes --shots=yes
+```
+
+`--select` выбирает устройство по началу id, `--stream=yes` сразу запускает камеру,
+`--shots=yes` снимает обе темы, диалог настроек и прокрученные карточки в
+`%TEMP%\fx-app-*.png`, печатает состояние WebView и закрывает окно. Снимки `scene`
+не зависят от того, какое окно поверх, поэтому проверка работает и на CI.
+
+## Энергия (карточка розетки)
 
 Появляется у устройств, которые сообщают мощность (розетки, «умные» реле).
 
-- **График**: потребление за сутки (по часам), за 30 дней (по дням) и за 12 месяцев.
-  Наведите курсор на столбец — покажутся все три значения за этот интервал.
-- **Три источника данных, в порядке доверия**, и все три печатаются в строке итога:
-  - **статистика Tuya** — официальные агрегаты сервиса **Device Data Statistics**
-    (группа «Device Statistics» в сервисе Beta APIs), то есть те же цифры, что показывает
-    приложение Smart Life. Tuya отдаёт их уже в кВт·ч, масштаб устройства не применяется:
+- **График за 14 дней** — официальные дневные значения **Device Data Statistics**
+  (группа «Device Statistics» в сервисе Beta APIs), то есть те же цифры, что показывает
+  приложение Smart Life. Tuya отдаёт их уже в кВт·ч, масштаб устройства не применяется.
+  Под графиком — «всего с установки» из `statistics/total`.
+- **Три источника данных, в порядке доверия** (режим `energy` печатает все три в строке итога):
+  - **статистика Tuya** — официальные агрегаты:
     - `GET /v1.0/devices/{id}/statistics/months?code=add_ele&start_month=yyyyMM&end_month=yyyyMM`
       — месяцы; месяцы одного года в одном запросе, поэтому год за раз;
     - `GET /v1.0/devices/{id}/statistics/days?code=add_ele&start_day=yyyyMMdd&end_day=yyyyMMdd&stat_type=sum`
@@ -173,9 +209,9 @@ java -jar target\nous-desktop.jar perms      # список прав проек�
 - **Данные накапливаются локально** в `history/<device-id>.jsonl`: не чаще одного
   измерения в минуту, плюс каждое изменение счётчика. Показания приходят раз в 7 секунд,
   пока окно открыто и устройство выбрано в списке.
-- При открытии вкладки подгружается недавний лог событий Tuya
-  (`/v1.0/devices/{id}/logs`), чтобы график не был пустым в первый день,
-  и читаются официальные окна Tuya; кнопка «Обновить из Tuya» перечитывает их.
+- При открытии карточки подгружается недавний лог событий Tuya
+  (`/v1.0/devices/{id}/logs`), чтобы локальная база не была пустой в первый день,
+  и читаются официальные окна Tuya; `energy` перечитывает их при запуске.
 
 Сервис **Beta APIs** должен быть авторизован на проект: Tuya Console → Service API →
 Go to Authorize → «Beta APIs» (Free Trial, авторизация бесплатная). Без этого все его
@@ -188,10 +224,10 @@ endpoints отвечают `28841101` («API is not subscribed»).
 не проходит — Tuya отвечает `60009001` («API не входит в пакет прав»). Все его тренды
 для этой розетки нулевые, и в приложении он не используется.
 
-## Видео (вкладка «Видео»)
+## Видео (карточка камеры)
 
 Появляется у камер — то есть у устройств, которые объявляют `ptz_control`, `basic_flip`,
-`basic_osd` или `motion_sensitivity`. Вкладка появляется без изменения кода.
+`basic_osd` или `motion_sensitivity`. Карточка появляется без изменения кода.
 
 Официальный endpoint — сервис **IoT Video Live Stream**
 ([Get Live Streaming Address](https://developer.tuya.com/en/docs/cloud/2ccd66883c?id=Kam7q5a9ug8b1)):
@@ -240,7 +276,7 @@ ffmpeg сам перезагружает live-плейлист (он без `EXT
 - **Размер** («480 px», «720p», «1080p · native») — это размер, в который ffmpeg декодирует
   поток. RTSP-релей Tuya отдаёт 640×360, поэтому «720p» на RTSP — апскейл (ffmpeg даёт
   1280×720 из 640×360), а нативные 1080p доступны только из HLS. Кадр в окне масштабируется
-  по размеру окна, так что для окна 480 px достаточно.
+  по размеру карточки, так что для окна 480 px достаточно.
 - **«Снимок кадра»** сохраняет последний кадр в `snapshots/` каталога данных.
 - Строка статуса показывает настоящее положение дел: `кадров: 294 · RTSP · 1280×720 ·
   6 кадр/с` — сколько кадров прочитано, какой протокол, какой размер декодирует ffmpeg, и
@@ -265,8 +301,8 @@ Tuya отвечает ошибкой на default-агент ffmpeg (`Lavf/…`)
 и плейлист приходит. Проверено реальными запросами: плейлист 586 байт, сегмент
 155856 байта `video/mp2ts`.
 
-**DP камеры W5** (19 точек, и все они в `status`, а не в `functions` — по ним вкладка
-«Видео» и появляется): `basic_indicator` (Boolean, индикатор), `basic_flip` (Boolean,
+**DP камеры W5** (19 точек, и все они в `status`, а не в `functions` — по ним карточка
+видео и появляется): `basic_indicator` (Boolean, индикатор), `basic_flip` (Boolean,
 переворот картинки), `basic_osd` (Boolean, OSD-водяной знак — анимация «завитушки» и текст
 времени поверх видео, выключается этим DP), `basic_private` (Boolean, приватный режим),
 `motion_sensitivity` (Enum 0/1/2), `basic_nightvision` (Enum 0/1/2), `sd_storge` (String,
@@ -293,26 +329,34 @@ Tuya отвечает ошибкой на default-агент ffmpeg (`Lavf/…`)
 | `1106` / permission deny | в проекте не авторизован нужный API-сервис (IoT Core, Industry Basic Service, Smart Home Basic Service) |
 | `28841101` | сервис, которому принадлежит endpoint, не авторизован на проект. Для статистики розетки это **Beta APIs** (Service API → Go to Authorize → Beta APIs, Free Trial) |
 | контрол не появился | у параметра тип, который панель не умеет (например, `String`), или `colour_data` без `h/s/v` |
-| вкладки «Видео» нет | устройство не объявляет camera-точки (`ptz_control`/`basic_flip`/`basic_osd`/`motion_sensitivity`) |
+| карточки видео нет | устройство не объявляет camera-точки (`ptz_control`/`basic_flip`/`basic_osd`/`motion_sensitivity`) |
 | окно видео пустое | ffmpeg не найден (укажите `ffmpeg=` в Настройках) или сервис **IoT Video Live Stream** не авторизован на проект (`28841101`) |
 | ffmpeg пишет «Invalid data found when processing input» | Tuya не принимает agent ffmpeg (`Lavf/…`); приложение задаёт браузерный User-Agent — url стрима при этом одноразовый, дайте его ffmpeg свежим (`url` mode) |
+| «JavaFX runtime components are missing» | окно запускают через `java -jar` без JavaFX-модулей; используйте `run.cmd`, `mvn javafx:run` или `dist\Nous\Nous.exe` |
 
 ## Сборка
 
 ```cmd
-mvn -q -DskipTests package      # fat-jar: target/nous-desktop.jar
-build.cmd                       # fat-jar + jlink runtime + dist\Nous\Nous.exe с иконкой
+mvn -q -DskipTests package      # fat-jar: target/nous-desktop.jar (JavaFX не внутри)
+run.cmd                         # окно из проекта (module-path + JavaFX)
+build.cmd                       # fat-jar + jlink runtime с JavaFX + dist\Nous\Nous.exe
 ```
 
-Результат: `target/nous-desktop.jar` (self-contained, Jackson внутри) и, для `build.cmd`,
-`dist\Nous\` — `Nous.exe` с иконкой, `runtime\` (jlink, 10 модулей), `app\nous-desktop.jar`.
+Результат: `target/nous-desktop.jar` (Jackson внутри, JavaFX снаружи) и, для `build.cmd`,
+`dist\Nous\` — `Nous.exe` с иконкой, `runtime\` (jlink: JDK-модули + JavaFX 27.0.1),
+`app\nous-desktop.jar`.
+
+Требования к сборке: **JDK 25** (`jpackage`, `jdeps`, `jlink`) и Maven. JavaFX 27.0.1
+скачивается Maven-ом в `~/.m2/repository/org/openjfx`; `build.cmd` берёт оттуда
+`*-win.jar` (в них нативные библиотеки). Путь к JDK переопределяется `NOUS_JDK`,
+путь к JavaFX — переменной `FXMP` в `build.cmd`/`run.cmd`.
 
 ## Структура
 
 ```
 src/main/java/nous/
-  App.java                 точка входа + режимы check/probe/history/render/energy/stats/compare/video/url/panel/perms
-  Config.java              чтение/запись config.properties, список Data Center
+  App.java                 точка входа + CLI: check/probe/history/energy/stats/compare/video/url/cmd/ptz/frames/spec/perms
+  Config.java              чтение/запись config.properties (ключи, Data Center, тема)
   Dirs.java                где лежат config.properties, history и snapshots (проект или %LOCALAPPDATA%\Nous)
   tuya/TuyaClient.java     подпись HMAC-SHA256, токен, устройства, команды, url стрима, raw GET/POST
   tuya/TuyaException.java  ошибки API
@@ -320,16 +364,22 @@ src/main/java/nous/
   history/EnergyStore.java локальная база измерений (JSONL)
   history/UsageBuckets.java бакеты: счётчик, интеграл, официальные значения
   video/Ffmpeg.java        где взять ffmpeg для чтения стрима
-  video/StreamPlayer.java  ffmpeg как дочерний процесс, кадры из PNG
-  ui/MainFrame.java        окно, список устройств, опрос статуса
-  ui/DeviceControlPanel.java  генерация контролов по спецификации
-  ui/HistoryPanel.java     вкладка «История»
-  ui/VideoPanel.java       вкладка «Видео» + PTZ-панель
-  ui/UsageChart.java       график (тот же код для окна и для PNG)
-  ui/SettingsDialog.java   ввод ключей
+  video/StreamPlayer.java  ffmpeg как дочерний процесс, кадры из BMP
+  fx/FxApp.java            окно JavaFX: сайдбар, карточки, темы, --select/--stream/--shots
+  fx/DeviceView.java       карточки устройства: контролы по спецификации, энергия, показания
+  fx/CameraView.java       живое видео, старт/стоп, размер, снимок, PTZ-панель
+  fx/EnergyChart.java      график энергии (AreaChart, цвета из темы)
+  fx/SettingsView.java     диалог ключей и темы
+  fx/Themes.java           имена тем и URL их CSS
+  fx/UiServer.java         локальный HTTP-сервер кадра для WebView-карточки
+  fx/CameraPage.java       HTML/JS страница карточки (стекло, темы)
+  fx/MjpegServer.java      MJPEG-поток для страницы
+src/main/resources/
+  theme-aqua.css           светлая тема «aqua glass»
+  theme-graphite.css       тёмная тема «graphite»
 
-run.cmd                  запуск GUI из проекта (собирает jar, если его нет)
+run.cmd                  запуск GUI из проекта (JDK 25 + JavaFX module-path)
 check.cmd                режим check
-build.cmd                fat-jar → jdeps → jlink → dist\Nous\Nous.exe
+build.cmd                fat-jar → jdeps → jlink (с JavaFX) → dist\Nous\Nous.exe
 src\resources\ComfyUI-…-1702.ico  иконка, которую jpackage кладывает в exe
 ```

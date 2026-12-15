@@ -2,21 +2,18 @@ package nous;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import javafx.application.Application;
+import nous.fx.FxApp;
 import nous.history.EnergyStore;
 import nous.history.Sample;
 import nous.history.UsageBuckets;
 import nous.tuya.DeviceStatistics;
 import nous.tuya.TuyaClient;
 import nous.tuya.TuyaException;
-import nous.ui.MainFrame;
-import nous.ui.UsageChart;
-import nous.ui.VideoPanel;
 
-import javax.swing.*;
 import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.time.LocalDate;
@@ -31,15 +28,15 @@ public final class App {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     public static void main(String[] args) {
-        String mode = args.length > 0 ? args[0].toLowerCase() : "gui";
+        // A mode is the first argument when it does not start with "--": the JavaFX window
+        // takes named parameters (--select=…, --stream=yes, --shots=yes), the headless
+        // diagnostics take a mode word (check, energy, …).
+        String mode = (args.length > 0 && !args[0].startsWith("--")) ? args[0].toLowerCase() : "gui";
         if (mode.equals("gui")) {
-            try {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (Exception ignored) {
-                // default look and feel is fine
-            }
-            UIManager.put("Button.showMnemonics", Boolean.TRUE);
-            SwingUtilities.invokeLater(() -> new MainFrame().setVisible(true));
+            // This class is a launcher, not an Application: the JavaFX launcher refuses to
+            // start an Application subclass from the classpath, and a separate launcher
+            // class is the documented way around that. The packaged exe runs this same main.
+            Application.launch(FxApp.class, args);
             return;
         }
 
@@ -49,13 +46,11 @@ public final class App {
                 case "check" -> code = check();
                 case "probe" -> code = probe(args);
                 case "history" -> code = history(args);
-                case "render" -> code = render(args);
                 case "energy" -> code = energy(args);
                 case "stats" -> code = stats(args);
                 case "compare" -> code = compare(args);
                 case "video" -> code = video(args);
                 case "url" -> code = streamUrl(args);
-                case "panel" -> code = panel(args);
                 case "cmd" -> code = sendCommand(args);
                 case "ptz" -> code = ptz(args);
                 case "frames" -> code = frames(args);
@@ -63,7 +58,8 @@ public final class App {
                 case "perms" -> code = perms();
                 default -> {
                     System.out.println("неизвестный режим: " + mode);
-                    System.out.println("режимы: check, probe, history, render, energy, stats, compare, perms");
+                    System.out.println("режимы: check, probe, history, energy, stats, compare, "
+                            + "video, url, cmd, ptz, frames, spec, perms");
                     code = 2;
                 }
             }
@@ -365,33 +361,9 @@ public final class App {
     }
 
     /**
-     * Renders the chart for each period into PNG files from the stored samples, so the
-     * painting can be checked without opening the window. The scales match the socket's
-     * specification (add_ele scale 3, cur_power scale 1).
-     */
-    private static int render(String[] args) throws TuyaException {
-        Config config = Config.load();
-        if (!config.isComplete()) {
-            System.out.println("config.properties не найден или пуст.");
-            return 2;
-        }
-        TuyaClient client = new TuyaClient(config.baseUrl, config.clientId, config.clientSecret);
-        String socketId = device(client, config, args);
-        if (socketId.isEmpty()) {
-            return 1;
-        }
-        EnergyStore store = new EnergyStore(socketId);
-        List<Sample> samples = store.samples();
-        System.out.println("точек в базе: " + samples.size());
-        writeCharts(Map.of(), samples);
-        return 0;
-    }
-
-    /**
      * Official Tuya statistics for the socket, merged with the local database. This prints
-     * the three windows the History panel uses (12 months, 30 days, last 24 hours) and
-     * renders exactly the PNGs the window draws, so the chart can be checked against the
-     * numbers Tuya reports in the Smart Life app.
+     * the three windows the energy card uses (12 months, 30 days, last 24 hours), so the
+     * numbers can be checked against what the Smart Life app shows.
      */
     private static int energy(String[] args) throws TuyaException {
         Config config = Config.load();
@@ -444,7 +416,6 @@ public final class App {
                     + " | на графике " + UsageBuckets.formatKwh(shown));
         }
 
-        writeCharts(official, samples);
         return 0;
     }
 
@@ -519,81 +490,6 @@ public final class App {
         }
         System.out.println("type=" + type);
         System.out.println(client.streamUrl(id, type));
-        return 0;
-    }
-
-    /**
-     * Renders the video panel offscreen — the same component the window shows — after the
-     * stream has produced frames, and writes the picture to {@code snapshots/}. The panel
-     * runs on the event thread; this mode waits for real frames, then paints the panel into
-     * a PNG, so the video tab and the PTZ pad can be checked without opening a window.
-     */
-    private static int panel(String[] args) throws TuyaException {
-        Config config = Config.load();
-        if (!config.isComplete()) {
-            System.out.println("config.properties не найден или пуст.");
-            return 2;
-        }
-        TuyaClient client = new TuyaClient(config.baseUrl, config.clientId, config.clientSecret);
-        String id = byCode(client, config, args, "ptz_control", "basic_flip", "motion_sensitivity");
-        if (id.isEmpty()) {
-            return 1;
-        }
-        String ffmpeg = nous.video.Ffmpeg.find(config.ffmpeg);
-        System.out.println("ffmpeg: " + (ffmpeg == null ? "не найден" : ffmpeg));
-
-        final VideoPanel[] box = new VideoPanel[1];
-        SwingUtilities.invokeLater(() -> {
-            System.out.println("EDT: панель строится");
-            VideoPanel p = new VideoPanel(client, id, "PTZ-камера", ffmpeg, true,
-                    System.out::println);
-            p.setSize(900, 560);
-            p.doLayout();
-            p.startStream();
-            box[0] = p;
-            System.out.println("EDT: стрим запущен");
-        });
-
-        long deadline = System.currentTimeMillis() + 90_000;
-        long next = System.currentTimeMillis() + 5000;
-        // the camera sends its OSD animation first, so paint a later frame for a real scene
-        while ((box[0] == null || box[0].frames() < 20) && System.currentTimeMillis() < deadline) {
-            sleep(200);
-            if (System.currentTimeMillis() > next) {
-                next += 5000;
-                System.out.println("кадров: " + (box[0] == null ? "панели нет" : box[0].frames()));
-            }
-        }
-        if (box[0] == null || box[0].frames() == 0) {
-            System.out.println("кадров не дошло");
-            return 1;
-        }
-
-        final BufferedImage[] picture = new BufferedImage[1];
-        SwingUtilities.invokeLater(() -> {
-            VideoPanel p = box[0];
-            p.setSize(900, 560);
-            p.doLayout();
-            BufferedImage image = new BufferedImage(900, 560, BufferedImage.TYPE_INT_RGB);
-            Graphics2D g = image.createGraphics();
-            p.paint(g);
-            g.dispose();
-            picture[0] = image;
-        });
-        while (picture[0] == null) {
-            sleep(100);
-        }
-        try {
-            java.nio.file.Path out = Dirs.snapshots().resolve("panel-video.png");
-            Files.createDirectories(Dirs.snapshots());
-            ImageIO.write(picture[0], "png", out.toFile());
-            System.out.println("панель: " + out + " · кадров: " + box[0].frames());
-        } catch (IOException e) {
-            System.out.println("панель: " + e);
-            box[0].shutdown();
-            return 1;
-        }
-        box[0].shutdown();
         return 0;
     }
 
@@ -847,8 +743,8 @@ public final class App {
         TuyaClient client = new TuyaClient(config.baseUrl, config.clientId, config.clientSecret);
         String id = args.length > 1 ? args[1] : byCode(client, config, args, "ptz_control", "cur_power");
         JsonNode full = client.specifications(id);
-        System.out.println("функции (" + full.path("function").size() + "):");
-        for (JsonNode fn : full.path("function")) {
+        System.out.println("функции (" + full.path("functions").size() + "):");
+        for (JsonNode fn : full.path("functions")) {
             System.out.println("  " + fn.path("code").asText("") + " · " + fn.path("type").asText("")
                     + " · " + fn.path("name").asText("") + " · " + fn.path("values"));
         }
@@ -1025,30 +921,6 @@ public final class App {
             }
         }
         return byLabel;
-    }
-
-    /** Writes one PNG per period, from the same code the window paints with. */
-    private static void writeCharts(Map<UsageBuckets.Period, List<DeviceStatistics.Point>> official, List<Sample> samples) {
-        for (UsageBuckets.Period period : UsageBuckets.Period.values()) {
-            List<UsageBuckets.Bucket> buckets = UsageBuckets.applyOfficial(
-                    UsageBuckets.build(period, samples, 3, 1),
-                    labelsFor(period, official.getOrDefault(period, List.of())));
-            int w = 800;
-            int h = 260;
-            BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-            Graphics2D g = image.createGraphics();
-            g.setColor(java.awt.Color.WHITE);
-            g.fillRect(0, 0, w, h);
-            UsageChart.paint(g, buckets, period, w, h);
-            g.dispose();
-            File out = new File("chart-" + period.name() + ".png");
-            try {
-                ImageIO.write(image, "png", out);
-                System.out.println(period.caption() + " → " + out.getName());
-            } catch (IOException e) {
-                System.out.println(period.caption() + ": " + e);
-            }
-        }
     }
 
     /** Headless smoke test: login, list devices, print what they can do. */

@@ -11,9 +11,10 @@
   <name>Nous Desktop</name>
 
   <properties>
-    <maven.compiler.release>21</maven.compiler.release>
+    <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jackson.version>2.17.2</jackson.version>
+    <javafx.version>27.0.1</javafx.version>
   </properties>
 
   <dependencies>
@@ -21,6 +22,19 @@
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
       <version>${jackson.version}</version>
+    </dependency>
+    <!-- JavaFX is compiled against here and shipped as jlink modules, so it is
+         excluded from the fat jar: the runtime image has the modules, the jar
+         must not contain the same classes twice -->
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-controls</artifactId>
+      <version>${javafx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-web</artifactId>
+      <version>${javafx.version}</version>
     </dependency>
   </dependencies>
 
@@ -37,6 +51,14 @@
             <goals><goal>shade</goal></goals>
             <configuration>
               <createDependencyReducedPom>false</createDependencyReducedPom>
+              <!-- JavaFX goes into the jlink runtime image, not into the jar: the
+                   jar must not contain the same classes twice. artifactSet is the
+                   shade plugin's filter (excludeGroupIds is not a shade parameter). -->
+              <artifactSet>
+                <excludes>
+                  <exclude>org.openjfx:*</exclude>
+                </excludes>
+              </artifactSet>
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <mainClass>nous.App</mainClass>
@@ -55,6 +77,21 @@
             </configuration>
           </execution>
         </executions>
+      </plugin>
+      <plugin>
+        <!-- mvn javafx:run — the window with the JavaFX modules on the module path,
+             the way the packaged app runs. The jar itself stays JavaFX-free (see the
+             comment above the dependency), so a plain java -jar cannot open it. -->
+        <groupId>org.openjfx</groupId>
+        <artifactId>javafx-maven-plugin</artifactId>
+        <version>0.0.8</version>
+        <configuration>
+          <mainClass>nous.fx.FxApp</mainClass>
+          <mainClasses>
+            <mainClass>nous.fx.FxApp</mainClass>
+            <mainClass>nous.App</mainClass>
+          </mainClasses>
+        </configuration>
       </plugin>
     </plugins>
   </build>

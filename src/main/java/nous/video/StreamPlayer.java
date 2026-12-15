@@ -168,7 +168,9 @@ public final class StreamPlayer {
                 folder = Files.createTempDirectory("nous-stream");
                 Path frame = folder.resolve("frame.bmp");
                 String url = client.streamUrl(deviceId, type);
-                onLog.accept("стрим: " + url + scaleNote());
+                // the stream URL carries the playback password, so it goes to ffmpeg, not to
+                // the status bar: the line says which protocol and which decode size is running
+                onLog.accept("стрим:" + scaleNote());
                 p = start(executable, url, frame);
                 process = p;
                 drain(p.getErrorStream());
